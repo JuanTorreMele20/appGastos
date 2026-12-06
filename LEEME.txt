@@ -1,0 +1,8 @@
+MIS GASTOS - web app para iPhone
+
+Sube TODO el contenido de esta carpeta (index.html, manifest.webmanifest, sw.js y la carpeta icons)
+a un repositorio de GitHub y activa GitHub Pages (Settings > Pages > Deploy from a branch > main / root).
+
+En el iPhone: abre la dirección en Safari > Compartir > "Añadir a pantalla de inicio".
+Usa siempre la app desde el icono: sus datos se guardan en el propio móvil, no en GitHub.
+Haz una copia de seguridad cada mes (Ajustes > Exportar copia) y guárdala en iCloud Drive.

@@ -52,7 +52,7 @@ p{margin:0}
 .item + .item{border-top:1px solid #F1F5F9}
 .badge{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none}
 .seg{display:flex;gap:4px;background:#F1F5F9;border-radius:10px;padding:3px}
-.seg button{border:0;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;background:transparent;color:var(--muted2)}
+.seg button{flex:1;white-space:nowrap;border:0;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;background:transparent;color:var(--muted2)}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}
 .chip{border:1px solid #CBD5E1;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500;background:#fff;white-space:nowrap}
@@ -91,7 +91,12 @@ nav button.on{color:var(--in)}
 .cal .c{background:#EA580C;color:#fff;font-weight:700}
 .cal .t{border:2px solid var(--in);color:var(--in);font-weight:700}
 .cal .c.t{border-color:var(--ink)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px)}
+.toast.show{pointer-events:auto}
+.toast button{border:0;background:none;color:#93C5FD;font-weight:700;font-size:14px;padding:6px 0}
+.movmain{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;padding:0;text-align:left}
+.trash{width:40px;height:40px;border-radius:12px;border:0;background:#F8FAFC;color:#94A3B8;display:flex;align-items:center;justify-content:center;flex:none}
+.trash:active{background:#FEE2E2;color:#B91C1C}
 .toast.show{opacity:1}
 .hint{font-size:13px;color:var(--muted2);line-height:1.5}
 svg text{font-family:inherit}
@@ -160,7 +165,19 @@ function niceDate(s){
 const accById = id => data.accounts.find(a => a.id === id);
 const accName = id => accById(id)?.name ?? 'Cuenta borrada';
 function initials(name){ const w = name.trim().split(/\s+/); return ((w[0]?.[0]||'') + (w[1]?.[0]||w[0]?.[1]||'')).toUpperCase() || '·'; }
-function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2000); }
+function toast(msg, action, onAction){
+  const t = document.getElementById('toast');
+  t.innerHTML = '<span>'+esc(msg)+'</span>' + (action ? '<button type="button">'+esc(action)+'</button>' : '');
+  if (action) t.querySelector('button').onclick = () => { t.classList.remove('show'); clearTimeout(toast._t); onAction(); };
+  t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), action ? 5000 : 2000);
+}
+function deleteMovement(id){
+  const i = data.movements.findIndex(x=>x.id===id);
+  if (i < 0) return;
+  const [removed] = data.movements.splice(i, 1);
+  save(); render();
+  toast('Eliminado. Saldos actualizados', 'Deshacer', () => { data.movements.splice(i, 0, removed); save(); render(); toast('Recuperado'); });
+}
 
 /* ================== Cálculos ================== */
 function movDelta(m, accountId){
@@ -259,7 +276,7 @@ function movRow(m){
   const cls = m.type==='ingreso'?'amt-in':m.type==='gasto'?'amt-out':'amt-tr';
   const amt = m.type==='ingreso'?signed(m.amount):m.type==='gasto'?signed(-m.amount):money(m.amount);
   const detail = m.type==='transferencia' ? esc(accName(m.accountId))+' → '+esc(accName(m.toAccountId)) : esc(m.category)+' · '+esc(accName(m.accountId));
-  return `<button class="item" data-mov="${m.id}"><div class="grow"><p class="ell" style="font-weight:600">${esc(m.concept || m.category || 'Movimiento')}</p><p class="small ell">${detail}</p></div><span class="${cls}">${amt}</span></button>`;
+  return `<div class="item"><button class="movmain" data-mov="${m.id}"><div class="grow"><p class="ell" style="font-weight:600">${esc(m.concept || m.category || 'Movimiento')}</p><p class="small ell">${detail}</p></div><span class="${cls}">${amt}</span></button><button class="trash" data-delmov="${m.id}" aria-label="Eliminar ${esc(m.concept || 'movimiento')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button></div>`;
 }
 function sortedMovs(){ return [...data.movements].sort((a,b)=> b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1)); }
 
@@ -289,7 +306,7 @@ function renderHome(){
   ${backupBanner()}
   <div class="card dark"><p style="font-size:13px;color:#CBD5E1">Saldo total · ${data.accounts.length} ${data.accounts.length===1?'cuenta':'cuentas'}</p><p class="big" style="margin-top:4px">${money(total)}</p><p style="font-size:13px;color:#93C5FD;margin-top:4px">${signed(diff)} este mes</p></div>
   <div class="card">
-    <div class="between" style="margin-bottom:12px"><h2>Evolución del saldo</h2><div class="seg">${[['mes','Mes'],['6m','6 M'],['ano','Año']].map(([k,l])=>`<button data-range="${k}" class="${ui.range===k?'on':''}">${l}</button>`).join('')}</div></div>
+    <h2 style="margin-bottom:10px">Evolución del saldo</h2><div class="seg" style="margin-bottom:14px">${[['sem','Semana'],['mes','Mes'],['6m','6 meses'],['ano','Año']].map(([k,l])=>`<button data-range="${k}" class="${ui.range===k?'on':''}">${l}</button>`).join('')}</div>
     ${chartSVG()}
     <div class="grid2" style="margin-top:12px"><div class="pill in"><p class="small">Ingresos del mes</p><p class="mid" style="color:#1E3A8A;margin-top:2px">${signed(inc)}</p></div><div class="pill out"><p class="small">Gastos del mes</p><p class="mid" style="color:#7C2D12;margin-top:2px">${signed(-out)}</p></div></div>
   </div>
@@ -303,7 +320,7 @@ function renderHome(){
 
 function chartSVG(){
   const t = today();
-  const N = ui.range==='mes' ? 30 : ui.range==='6m' ? 182 : 365;
+  const N = ui.range==='sem' ? 7 : ui.range==='mes' ? 30 : ui.range==='6m' ? 182 : 365;
   const start = addDays(t, -N);
   const byDay = {};
   let incomeDays = new Set();
@@ -326,11 +343,12 @@ function chartSVG(){
   pts.forEach((v,i)=>{ line += (i? ' L':'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); });
   const area = line + ` L${W} ${H} L0 ${H} Z`;
   let dots = '';
-  if (ui.range==='mes') dates.forEach((ds,i)=>{ if (incomeDays.has(ds)) dots += `<circle cx="${x(i).toFixed(1)}" cy="${y(pts[i]).toFixed(1)}" r="4.5" fill="#1D4ED8" stroke="#fff" stroke-width="2"/>`; });
-  const lbl = s => { const d = parseISO(s); return ui.range==='mes' ? d.getDate()+' '+MONTHS_S[d.getMonth()] : MONTHS_S[d.getMonth()]+(ui.range==='ano'?' '+String(d.getFullYear()).slice(2):''); };
+  if (ui.range==='mes' || ui.range==='sem') dates.forEach((ds,i)=>{ if (incomeDays.has(ds)) dots += `<circle cx="${x(i).toFixed(1)}" cy="${y(pts[i]).toFixed(1)}" r="4.5" fill="#1D4ED8" stroke="#fff" stroke-width="2"/>`; });
+  const lbl = s => { const d = parseISO(s); return (ui.range==='mes' || ui.range==='sem') ? d.getDate()+' '+MONTHS_S[d.getMonth()] : MONTHS_S[d.getMonth()]+(ui.range==='ano'?' '+String(d.getFullYear()).slice(2):''); };
   const grid = [0.25,0.5,0.75].map(f=>`<line x1="0" x2="${W}" y1="${(pt+f*(H-pt-pb)).toFixed(1)}" y2="${(pt+f*(H-pt-pb)).toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="3 4"/>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolución del saldo total" style="display:block;overflow:visible">${grid}<path d="${area}" fill="#DBEAFE" opacity=".6"/><path d="${line}" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-linejoin="round"/>${dots}<circle cx="${W}" cy="${y(pts[N]).toFixed(1)}" r="4" fill="#0F172A"/></svg>
-  <div class="between small" style="margin-top:6px"><span>${lbl(start)}</span><span>Máx. ${money(Math.max(...pts))}</span><span>Hoy</span></div>`;
+  <div class="between small" style="margin-top:6px"><span>${lbl(start)}</span><span>Máx. ${money(Math.max(...pts))}</span><span>Hoy</span></div>
+  <p style="margin-top:10px;font-size:14px">${({sem:'Esta semana',mes:'Último mes',['6m']:'Últimos 6 meses',ano:'Último año'})[ui.range]}: <b class="${pts[N]-pts[0]>=0?'amt-in':'amt-out'}">${signed(pts[N]-pts[0])}</b></p>`;
 }
 
 function renderAccounts(){
@@ -468,7 +486,7 @@ function openMovement(id){
         save(); closeSheet(); render(); toast('Guardado');
       };
       const del = s.querySelector('#f-del');
-      if (del) del.onclick = () => { if (!confirm('¿Eliminar este movimiento?')) return; data.movements = data.movements.filter(x=>x.id!==m.id); save(); closeSheet(); render(); toast('Eliminado'); };
+      if (del) del.onclick = () => { closeSheet(); deleteMovement(m.id); };
   });
 }
 
@@ -589,9 +607,10 @@ importInput.addEventListener('change', async () => {
 
 /* ================== Eventos generales ================== */
 view.addEventListener('click', e => {
-  const t = e.target.closest('button, [data-mov], [data-acc], [data-sub]');
+  const t = e.target.closest('button, [data-acc], [data-sub]');
   if (!t) return;
   const ds = t.dataset;
+  if (ds.delmov) return deleteMovement(ds.delmov);
   if (ds.mov) return openMovement(ds.mov);
   if (ds.acc) return openAccount(ds.acc);
   if (ds.sub) return openSub(ds.sub);

@@ -1,5 +1,5 @@
 // Permite abrir la app sin conexión. Tus datos NO se guardan aquí, sino en el almacenamiento de la app.
-const CACHE = 'gastos-v4';
+const CACHE = 'gastos-v6';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/logo.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

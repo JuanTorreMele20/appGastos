@@ -23,9 +23,19 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-syst
 body{padding-top:var(--safe-t)}
 button,input,select{font:inherit;color:inherit}
 input,select,textarea{font-size:16px}
-html,body{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-.sheet{overflow-x:hidden}
-.sheet input,.sheet select{max-width:100%}
+html,body{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-x:none;touch-action:pan-y}
+body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+.overlay{touch-action:pan-y;overflow:hidden}
+.sheet{overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.sheet *{max-width:100%}
+.sheet .card,.sheet .field,.sheet .grid2>*,.sheet .tabs3>*{min-width:0}
+.sheet input,.sheet select{min-width:0;box-sizing:border-box}
+.field input,.field select{display:block;width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;line-height:44px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px!important}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important}
+.chips{touch-action:pan-x}
 button{cursor:pointer}
 h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.3px}
 h2{margin:0;font-size:16px;font-weight:600}
@@ -86,9 +96,9 @@ nav button.on{color:var(--in)}
 .tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#E2E8F0;border-radius:14px;padding:4px;margin-bottom:12px}
 .tabs3 button{border:0;border-radius:10px;height:40px;font-weight:600;background:transparent;color:var(--muted2)}
 .tabs3 button.on{background:#fff;color:var(--ink)}
-.colors{display:flex;gap:10px;flex-wrap:wrap}
+.colors{display:flex;gap:12px;flex-wrap:wrap;padding:4px}
 .colors button{width:36px;height:36px;border-radius:18px;border:3px solid transparent}
-.colors button.on{border-color:var(--ink)}
+.colors button.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal div{height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#334155}
 .cal .h{height:20px;font-size:11px;font-weight:600;color:var(--muted)}
@@ -130,8 +140,9 @@ const KEY = 'gastos-app-v1';
 const EXPENSE_CATS = ['Supermercado','Hogar y facturas','Ocio y restaurantes','Transporte','Compras','Salud','Suscripciones','Otros'];
 const INCOME_CATS = ['Nómina','Bizum / transferencia','Otros ingresos'];
 const CAT_COLORS = ['#1E3A8A','#2563EB','#EA580C','#FDBA74','#0D9488','#9333EA','#64748B','#CBD5E1'];
-const ACC_COLORS = ['#DBEAFE','#FFEDD5','#E0E7FF','#DCFCE7','#FCE7F3','#FEF3C7','#E2E8F0'];
-const ACC_INK = {'#DBEAFE':'#1E3A8A','#FFEDD5':'#9A3412','#E0E7FF':'#3730A3','#DCFCE7':'#166534','#FCE7F3':'#9D174D','#FEF3C7':'#92400E','#E2E8F0':'#334155'};
+const ACC_COLORS = ['#2563EB','#DC2626','#C2410C','#B45309','#15803D','#0F766E','#7C3AED','#BE185D','#334155'];
+// colores pastel de versiones anteriores → su equivalente intenso
+const OLD_COLORS = {'#DBEAFE':'#2563EB','#FFEDD5':'#C2410C','#E0E7FF':'#7C3AED','#DCFCE7':'#15803D','#FCE7F3':'#BE185D','#FEF3C7':'#B45309','#E2E8F0':'#334155'};
 const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MONTHS_S = ['ene','feb','mar','abr','may','jun','jul','ago','sept','oct','nov','dic'];
 
@@ -143,6 +154,7 @@ function load(){
 }
 function normalize(d){
   const e = emptyData();
+  if (Array.isArray(d.accounts)) d.accounts.forEach(a => { if (OLD_COLORS[a.color]) a.color = OLD_COLORS[a.color]; });
   return {version:1, accounts:Array.isArray(d.accounts)?d.accounts:[], movements:Array.isArray(d.movements)?d.movements:[], subs:Array.isArray(d.subs)?d.subs:[], settings:Object.assign(e.settings, d.settings||{})};
 }
 function save(){
@@ -381,7 +393,7 @@ function renderAccounts(){
     const subs = data.subs.filter(s=>s.active && s.accountId===a.id);
     const subTotal = subs.reduce((n,s)=>n+subMonthly(s),0);
     const {out} = monthTotals(ym, a.id);
-    return `<div class="card"><button class="item" data-acc="${a.id}" style="padding-top:0"><div class="badge" style="background:${esc(a.color)};color:${ACC_INK[a.color]||'#334155'}">${esc(initials(a.name))}</div><div class="grow"><p class="ell" style="font-weight:600">${esc(a.name)}</p><p class="small ell">${esc(a.type||'')}</p></div><span class="mid" style="font-size:18px">${money(balance(a.id))}</span></button>
+    return `<div class="card"><button class="item" data-acc="${a.id}" style="padding-top:0"><div class="badge" style="background:${esc(a.color)};color:#FFFFFF">${esc(initials(a.name))}</div><div class="grow"><p class="ell" style="font-weight:600">${esc(a.name)}</p><p class="small ell">${esc(a.type||'')}</p></div><span class="mid" style="font-size:18px">${money(balance(a.id))}</span></button>
       ${partsOf(a) ? `<div class="parts">${partsOf(a).map(p=>`<div class="between"><span class="ell">${esc(p.name)}</span><span style="font-weight:600;color:#334155;white-space:nowrap">${money(balance(a.id, null, p.id))}</span></div>`).join('')}</div>` : ''}
       <div class="grid2" style="margin-top:6px"><div class="pill out"><p class="small">Gastado este mes</p><p style="font-weight:700;color:#7C2D12;margin-top:2px">${money(out)}</p></div><div class="pill gray"><p class="small">${subs.length ? subs.length+(subs.length===1?' suscripción':' suscripciones') : 'Sin suscripciones'}</p><p style="font-weight:700;margin-top:2px">${money(subTotal)}/mes</p></div></div></div>`;
   }).join('') : '<div class="card"><p class="empty">Aún no tienes cuentas.</p><button class="btn" data-act="newAccount">Añadir cuenta</button></div>'}
@@ -460,10 +472,10 @@ function openSheet(html, onMount){
   sheetEl.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${html}</div>`;
   sheetEl.addEventListener('click', e => { if (e.target === sheetEl) closeSheet(); });
   document.body.appendChild(sheetEl);
-  document.body.style.overflow = 'hidden';
+  openSheet._y = window.scrollY; document.body.style.top = (-openSheet._y)+'px'; document.body.classList.add('locked');
   onMount && onMount(sheetEl.querySelector('.sheet'));
 }
-function closeSheet(){ if (sheetEl) { sheetEl.remove(); sheetEl = null; document.body.style.overflow = ''; } }
+function closeSheet(){ if (sheetEl) { sheetEl.remove(); sheetEl = null; document.body.classList.remove('locked'); document.body.style.top = ''; window.scrollTo(0, openSheet._y || 0); } }
 const accOptions = sel => data.accounts.map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(a.name)}</option>`).join('');
 const catOptions = (list, sel) => list.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
 function fillPartSelect(sheet, wrapSel, selSel, accId, selected, visible){
